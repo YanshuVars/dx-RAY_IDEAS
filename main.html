@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DX-Ray // Developer Experience Diagnostics</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --bg: #080c0f;
+            --surface: #0d1117;
+            --surface2: #111820;
+            --border: #1e2d3d;
+            --border-glow: #00ffe0;
+            --accent: #00ffe0;
+            --accent2: #ff3c6e;
+            --accent3: #f5a623;
+            --text: #c9d8e8;
+            --text-dim: #5a7a90;
+            --text-bright: #ffffff;
+            --scan: rgba(0, 255, 224, 0.04);
+            --hackathon: #00ffe0;
+            --startup: #f5a623;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 14px;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Scan line animation */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: repeating-linear-gradient(0deg,
+                    transparent,
+                    transparent 2px,
+                    rgba(0, 255, 224, 0.015) 2px,
+                    rgba(0, 255, 224, 0.015) 4px);
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        @keyframes scanline {
+            0% {
+                transform: translateY(-100vh);
+            }
+
+            100% {
+                transform: translateY(100vh);
+            }
+        }
+
+        .scanline {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, rgba(0, 255, 224, 0.3), transparent);
+            animation: scanline 6s linear infinite;
+            pointer-events: none;
+            z-index: 1001;
+        }
+
+        /* Header */
+        .header {
+            border-bottom: 1px solid var(--border);
+            padding: 40px 60px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        }
+
+        .header-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        .header-title {
+            font-size: 56px;
+            font-weight: 700;
+            color: var(--text-bright);
+            letter-spacing: -2px;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+
+        .header-title span {
+            color: var(--accent);
+            position: relative;
+        }
+
+        .header-subtitle {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-bottom: 32px;
+        }
+
+        .header-stats {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+
+        .stat {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .stat-num {
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--accent);
+            font-family: 'IBM Plex Mono', monospace;
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .xray-bg {
+            position: absolute;
+            right: 60px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 200px;
+            height: 200px;
+            opacity: 0.06;
+        }
+
+        /* Navigation */
+        .nav {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(8, 12, 15, 0.95);
+            border-bottom: 1px solid var(--border);
+            padding: 0 60px;
+            display: flex;
+            gap: 0;
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-item {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--text-dim);
+            padding: 14px 20px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .nav-item:hover {
+            color: var(--text);
+        }
+
+        .nav-item.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        /* Sections */
+        .section {
+            padding: 60px;
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+        }
+
+        .section-header {
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-tag {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            color: var(--accent);
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .section-title {
+            font-size: 32px;
+            font-weight: 700;
+            color: var(--text-bright);
+            letter-spacing: -1px;
+        }
+
+        .section-desc {
+            margin-top: 8px;
+            color: var(--text-dim);
+            font-size: 14px;
+            max-width: 600px;
+        }
+
+        /* Problem Cards */
+        .problems-grid {
+            display: grid;
+            gap: 2px;
+        }
+
+        .problem-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid transparent;
+            padding: 24px 28px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .problem-card:hover {
+            border-color: var(--border-glow);
+            border-left-color: var(--accent);
+            background: var(--surface2);
+        }
+
+        .problem-card.hackathon {
+            border-left-color: var(--hackathon);
+        }
+
+        .problem-card.startup {
+            border-left-color: var(--startup);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            margin-bottom: 10px;
+        }
+
+        .card-num {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            color: var(--text-dim);
+            min-width: 32px;
+            padding-top: 2px;
+        }
+
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-bright);
+            flex: 1;
+        }
+
+        .badge {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 9px;
+            padding: 3px 8px;
+            border-radius: 2px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        .badge-hackathon {
+            background: rgba(0, 255, 224, 0.1);
+            color: var(--hackathon);
+            border: 1px solid rgba(0, 255, 224, 0.3);
+        }
+
+        .badge-startup {
+            background: rgba(245, 166, 35, 0.1);
+            color: var(--startup);
+            border: 1px solid rgba(245, 166, 35, 0.3);
+        }
+
+        .card-desc {
+            color: var(--text-dim);
+            font-size: 13px;
+            padding-left: 48px;
+            line-height: 1.5;
+        }
+
+        .card-body {
+            display: none;
+            padding-left: 48px;
+            margin-top: 16px;
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+        }
+
+        .card-body.open {
+            display: block;
+        }
+
+        .detail-row {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid rgba(30, 45, 61, 0.5);
+        }
+
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+
+        .detail-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            color: var(--accent);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding-top: 1px;
+        }
+
+        .detail-val {
+            font-size: 13px;
+            color: var(--text);
+            line-height: 1.5;
+        }
+
+        .detail-val.idea {
+            color: var(--text-bright);
+            font-weight: 500;
+        }
+
+        .detail-val.why {
+            color: #a8e6cf;
+        }
+
+        /* Filter bar */
+        .filter-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .filter-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            color: var(--text-dim);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-right: 8px;
+        }
+
+        .filter-btn {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            padding: 5px 12px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--text-dim);
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.2s;
+            border-radius: 2px;
+        }
+
+        .filter-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .filter-btn.active {
+            background: rgba(0, 255, 224, 0.1);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        /* Special sections */
+        .highlight-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        .highlight-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.2s;
+        }
+
+        .highlight-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .highlight-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent), transparent);
+        }
+
+        .hcard-num {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 32px;
+            font-weight: 700;
+            color: rgba(0, 255, 224, 0.15);
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            line-height: 1;
+        }
+
+        .hcard-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-bright);
+            margin-bottom: 8px;
+            padding-right: 48px;
+        }
+
+        .hcard-why {
+            font-size: 12px;
+            color: var(--text-dim);
+            line-height: 1.5;
+            margin-bottom: 12px;
+        }
+
+        .hcard-idea {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 11px;
+            color: var(--accent);
+            background: rgba(0, 255, 224, 0.05);
+            border: 1px solid rgba(0, 255, 224, 0.15);
+            padding: 8px 12px;
+            line-height: 1.4;
+        }
+
+        .hcard-tag {
+            display: inline-block;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 9px;
+            padding: 2px 6px;
+            background: rgba(255, 60, 110, 0.1);
+            border: 1px solid rgba(255, 60, 110, 0.3);
+            color: var(--accent2);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 12px;
+        }
+
+        /* Wild ideas */
+        .wild-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent2);
+            padding: 24px 28px;
+            margin-bottom: 12px;
+            transition: all 0.2s;
+        }
+
+        .wild-card:hover {
+            background: var(--surface2);
+        }
+
+        .wild-title {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-bright);
+            margin-bottom: 8px;
+        }
+
+        .wild-desc {
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-bottom: 12px;
+        }
+
+        .wild-insight {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 12px;
+            color: var(--accent2);
+            font-style: italic;
+        }
+
+        /* Underrated */
+        .underrated-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent3);
+            padding: 20px 24px;
+            margin-bottom: 8px;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 16px;
+            align-items: center;
+            transition: all 0.2s;
+        }
+
+        .underrated-card:hover {
+            background: var(--surface2);
+        }
+
+        .ucard-content {}
+
+        .ucard-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-bright);
+            margin-bottom: 4px;
+        }
+
+        .ucard-desc {
+            font-size: 12px;
+            color: var(--text-dim);
+            line-height: 1.5;
+        }
+
+        .ucard-impact {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            padding: 4px 10px;
+            background: rgba(245, 166, 35, 0.1);
+            border: 1px solid rgba(245, 166, 35, 0.3);
+            color: var(--accent3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            white-space: nowrap;
+        }
+
+        /* Category tags */
+        .category-tag {
+            display: inline-block;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 9px;
+            padding: 2px 7px;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 2px;
+            border-radius: 2px;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        /* Search */
+        .search-wrapper {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .search-input {
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 13px;
+            padding: 10px 16px 10px 40px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-dim);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-dim);
+            font-size: 14px;
+        }
+
+        .count-badge {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 10px;
+            color: var(--text-dim);
+            margin-left: 8px;
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                padding: 30px 24px;
+            }
+
+            .header-title {
+                font-size: 36px;
+            }
+
+            .nav {
+                padding: 0 24px;
+                overflow-x: auto;
+            }
+
+            .section {
+                padding: 30px 24px;
+            }
+
+            .detail-row {
+                grid-template-columns: 1fr;
+            }
+
+            .xray-bg {
+                display: none;
+            }
+
+            .header-stats {
+                gap: 24px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="scanline"></div>
+
+    <div class="header">
+        <div class="xray-bg">
+            <svg viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="100" cy="100" r="90" stroke="white" stroke-width="1" />
+                <circle cx="100" cy="100" r="70" stroke="white" stroke-width="0.5" />
+                <circle cx="100" cy="100" r="50" stroke="white" stroke-width="0.5" />
+                <circle cx="100" cy="100" r="30" stroke="white" stroke-width="1" />
+                <line x1="10" y1="100" x2="190" y2="100" stroke="white" stroke-width="0.5" />
+                <line x1="100" y1="10" x2="100" y2="190" stroke="white" stroke-width="0.5" />
+                <line x1="30" y1="30" x2="170" y2="170" stroke="white" stroke-width="0.3" />
+                <line x1="170" y1="30" x2="30" y2="170" stroke="white" stroke-width="0.3" />
+            </svg>
+        </div>
+        <div class="header-label">// DX-Ray Hackathon Research Brief</div>
+        <div class="header-title">DX-<span>RAY</span></div>
+        <div class="header-subtitle">scanning engineering workflows · exposing hidden friction · March 2026</div>
+        <div class="header-stats">
+            <div class="stat">
+                <div class="stat-num">35</div>
+                <div class="stat-label">Pain Points</div>
+            </div>
+            <div class="stat">
+                <div class="stat-num">10</div>
+                <div class="stat-label">Hackathon Ideas</div>
+            </div>
+            <div class="stat">
+                <div class="stat-num">8</div>
+                <div class="stat-label">Underrated Issues</div>
+            </div>
+            <div class="stat">
+                <div class="stat-num">6</div>
+                <div class="stat-label">Wild Ideas</div>
+            </div>
+        </div>
+    </div>
+
+    <nav class="nav">
+        <div class="nav-item active" onclick="showSection('all')">All Problems</div>
+        <div class="nav-item" onclick="showSection('hackathon')">🏆 Hackathon Top 10</div>
+        <div class="nav-item" onclick="showSection('underrated')">🔍 Underrated</div>
+        <div class="nav-item" onclick="showSection('wild')">⚡ Wild Ideas</div>
+    </nav>
+
+    <!-- ALL PROBLEMS -->
+    <div id="sec-all" class="section active">
+        <div class="section-header">
+            <div class="section-tag">// scan_results</div>
+            <div class="section-title">35 Real Developer Pain Points</div>
+            <div class="section-desc">Synthesized from GitHub Issues, HN threads, r/devops, engineering blogs, and
+                incident post-mortems. Click any card to expand full diagnosis.</div>
+        </div>
+
+        <div class="filter-bar">
+            <span class="filter-label">Filter:</span>
+            <button class="filter-btn active" onclick="filterCards('all', this)">All <span class="count-badge"
+                    id="count-all">35</span></button>
+            <button class="filter-btn" onclick="filterCards('hackathon', this)">Hackathon <span
+                    class="count-badge">22</span></button>
+            <button class="filter-btn" onclick="filterCards('startup', this)">Startup Scale <span
+                    class="count-badge">13</span></button>
+        </div>
+
+        <div class="search-wrapper">
+            <span class="search-icon">⌕</span>
+            <input class="search-input" type="text" placeholder="Search pain points..."
+                oninput="searchCards(this.value)">
+        </div>
+
+        <div class="problems-grid" id="problems-grid">
+        </div>
+    </div>
+
+    <!-- HACKATHON TOP 10 -->
+    <div id="sec-hackathon" class="section">
+        <div class="section-header">
+            <div class="section-tag">// high_impact_72hr</div>
+            <div class="section-title">High Impact Hackathon Ideas</div>
+            <div class="section-desc">The 10 most promising ideas that can realistically be built in 72 hours with a
+                small team. Ranked by impact × feasibility.</div>
+        </div>
+        <div class="highlight-grid" id="hackathon-grid"></div>
+    </div>
+
+    <!-- UNDERRATED -->
+    <div id="sec-underrated" class="section">
+        <div class="section-header">
+            <div class="section-tag">// hidden_signal</div>
+            <div class="section-title">Underrated DevX Problems</div>
+            <div class="section-desc">Problems rarely discussed publicly but responsible for serious, invisible
+                productivity loss across engineering teams.</div>
+        </div>
+        <div id="underrated-list"></div>
+    </div>
+
+    <!-- WILD IDEAS -->
+    <div id="sec-wild" class="section">
+        <div class="section-header">
+            <div class="section-tag">// experimental</div>
+            <div class="section-title">Wild but Powerful Ideas</div>
+            <div class="section-desc">Experimental concepts that could reshape how developers work — harder to build
+                today, but pointing toward the future of dev tooling.</div>
+        </div>
+        <div id="wild-list"></div>
+    </div>
+
+    <script>
+        const problems = [
+            {
+                id: 1,
+                name: "CI Blame Blindness",
+                category: "CI/CD",
+                complexity: "hackathon",
+                desc: "Developers don't know which exact commit or line in a PR broke CI, so they spend 20–40 min bisecting failures manually.",
+                scenario: "A 12-commit PR lands, CI goes red. The error is in a test unrelated to the PR's code. The dev spends an hour grepping logs and git blaming to understand what changed.",
+                why_fails: "CI tools show you WHAT failed (test name, stack trace) but rarely WHY it broke now — they have no diff-awareness. GitHub Actions logs are walls of text with no change-correlated signal.",
+                idea: "CI Blame Map — a layer on top of any CI system that automatically correlates test failures with the specific file diffs that most likely caused them, using historical pass/fail data + code proximity scoring.",
+                why_useful: "Cuts failure triage from 30 min to 3 min. Surfaces the probable root cause before the developer even opens a terminal.",
+            },
+            {
+                id: 2,
+                name: "Flaky Test Amnesia",
+                category: "Testing",
+                complexity: "hackathon",
+                desc: "Flaky tests get merged, fail intermittently in CI, erode developer trust in the test suite, and nobody fixes them because they're invisible.",
+                scenario: "A test passes locally 10/10 times, fails in CI 1/5 times. The dev re-runs, it passes. Merge. Six months later 40 tests are flaky. The team stops trusting CI at all.",
+                why_fails: "No tool tracks flakiness rate over time per test with an actionable dashboard. Jest, pytest, etc. tell you if THIS run failed — not if test_foo has failed 23 times in 90 days.",
+                idea: "FlakeScan — ingest CI run history from GitHub Actions/CircleCI, compute per-test flakiness score, flag regressions when a test's flakiness rate spikes, and auto-open issues with links to the failing runs.",
+                why_useful: "Restores team trust in the test suite. Makes flakiness visible and embarrassing — the social pressure alone fixes things.",
+            },
+            {
+                id: 3,
+                name: "Log Archaeology",
+                category: "Observability",
+                complexity: "hackathon",
+                desc: "Developers hunting a production bug manually scrub through thousands of log lines in Cloudwatch or Datadog, pattern-matching by eye.",
+                scenario: "A user reports a 500 error at 2:14 AM. The dev opens CloudWatch, filters by time window, scrolls through 8,000 lines. Finds nothing obvious. Widens the window. Scrolls again.",
+                why_fails: "Existing log tools require knowing what you're looking for. They have search, not anomaly detection. They don't tell you 'something unusual happened at 2:14'.",
+                idea: "LogLens — a CLI/web tool that takes a raw log dump and auto-clusters lines by semantic similarity, highlights statistical anomalies vs. baseline, and ranks entries by 'novelty score' so you see the weird stuff first.",
+                why_useful: "Debugging production incidents shrinks from hours to minutes. No more boiling-the-ocean log reading.",
+            },
+            {
+                id: 4,
+                name: "Secret Config Drift",
+                category: "DevOps",
+                complexity: "hackathon",
+                desc: "Environment variables and secrets diverge between local dev, staging, and production environments silently — causing bugs that only appear in specific envs.",
+                scenario: "Dev pushes a feature. Works in staging. Breaks in production. Cause: DATABASE_POOL_SIZE=5 in staging, DATABASE_POOL_SIZE=2 in prod. Nobody documented the divergence. 2-hour production incident.",
+                why_fails: "Tools like dotenv, AWS SSM, and Vault store secrets but don't audit drift across environments. There's no 'diff my env configs' tool.",
+                idea: "EnvDiff — a tool that connects to your secret stores (SSM, Vault, .env files, CI env vars) and produces an environment diff report showing keys present in one env but missing or different in another, with a risk scoring.",
+                why_useful: "Eliminates an entire class of 'works on my machine / staging / prod' bugs. Huge ROI in teams with 3+ environments.",
+            },
+            {
+                id: 5,
+                name: "Onboarding Knowledge Rot",
+                category: "Onboarding",
+                complexity: "startup",
+                desc: "Onboarding docs for new developers are written once and immediately start going stale, causing new hires to waste days following outdated steps.",
+                scenario: "New hire joins. Follows README. Step 3: `npm install` — but the project now uses pnpm. Step 7: `docker-compose up` — the database moved to cloud. 4 hours of confusion.",
+                why_fails: "READMEs are static. There's no feedback loop between docs and whether they actually work. Docs don't know what version of tooling they were written against.",
+                idea: "Evergreen Docs — periodically run onboarding docs as automated scripts in a fresh environment, flag steps that fail, and notify the team which doc sections are stale with the specific error.",
+                why_useful: "Reduces new hire ramp time from weeks to days. Creates a living feedback loop between documentation and reality.",
+            },
+            {
+                id: 6,
+                name: "PR Review Queue Pileup",
+                category: "Git Workflow",
+                complexity: "hackathon",
+                desc: "PRs pile up in review queues, sit for days, go stale with merge conflicts, and create a hidden bottleneck in developer throughput.",
+                scenario: "A dev opens 3 PRs on Monday. By Wednesday: one has conflicts, one has an approval but no merge, one hasn't been looked at. She spends Friday rebasing PRs instead of shipping.",
+                why_fails: "GitHub shows PR age but gives no team-level signal about review health. No tool surfaces 'your team's average PR wait time is 3.2 days' or 'Alice has 12 unreviewed PRs assigned to her.'",
+                idea: "PRVelocity — a dashboard that tracks PR cycle time, reviewer load, and stale PR counts per developer and per team, with weekly digest emails and alerting when PRs cross a wait-time threshold.",
+                why_useful: "Makes the review bottleneck visible. Team leads can act on data instead of gut feelings. Used by PM and engineering leads equally.",
+            },
+            {
+                id: 7,
+                name: "Deployment Diffusion",
+                category: "CI/CD",
+                complexity: "startup",
+                desc: "Developers lose track of what's actually deployed in each environment — production may be running code from 3 weeks ago and nobody realizes it.",
+                scenario: "QA reports a bug. Dev says 'I fixed that 2 weeks ago!' Turns out the fix never made it to prod because a deploy was cancelled and not retried. Classic.",
+                why_fails: "Most CI/CD tools track deploys per pipeline run but provide no unified 'what commit is in which environment right now?' view. Especially painful across microservices.",
+                idea: "DeployMap — a real-time dashboard that shows, for every environment and every service, the exact git commit SHA running, when it was deployed, who deployed it, and a link to the PR.",
+                why_useful: "Ends the 'what's in prod?' question forever. Massive time saver during incident response.",
+            },
+            {
+                id: 8,
+                name: "Build Cache Chaos",
+                category: "Build Systems",
+                complexity: "hackathon",
+                desc: "Build caches become stale or corrupted silently, causing random build failures that are attributed to code changes when they're actually infrastructure issues.",
+                scenario: "Dev runs a clean build, it passes. CI fails with the same code. The build cache on the CI runner is 8 months old and has a corrupted dependency. Nobody knows this because the error message says 'module not found'.",
+                why_fails: "Build tools don't expose cache health metrics. You get cryptic errors, not 'your cache is corrupted, please invalidate.'",
+                idea: "CacheDoctor — a build diagnostics tool that profiles build runs, detects cache hit/miss rates, identifies cache-related build failures by pattern-matching error signatures, and recommends cache invalidation actions.",
+                why_useful: "Solves a class of spooky CI bugs that currently require senior engineer intervention to diagnose.",
+            },
+            {
+                id: 9,
+                name: "Database Migration Roulette",
+                category: "DevOps",
+                complexity: "startup",
+                desc: "Database migrations are run manually or in ad-hoc deployment scripts, causing prod database states to diverge from expected schema, silently breaking queries.",
+                scenario: "Dev adds a migration. It runs in staging. Deploy to prod fails halfway. Now prod DB has half a migration applied. The app crashes. Rollback is manual and undocumented.",
+                why_fails: "Tools like Flyway and Liquibase track migration state but don't provide schema drift detection, rollback simulation, or pre-deploy validation against a live schema.",
+                idea: "MigrateGuard — a pre-deploy tool that diffs your expected migration state against the actual live DB schema, simulates the migration in a shadow DB, and blocks deployment if the migration is unsafe.",
+                why_useful: "Prevents the most common category of 'I broke production' incidents for backend teams.",
+            },
+            {
+                id: 10,
+                name: "Dependency Update Blindness",
+                category: "Dependency Management",
+                complexity: "hackathon",
+                desc: "Developers rarely update dependencies because the risk is unclear — they don't know which updates are safe, which are breaking, or which ones have known CVEs.",
+                scenario: "package.json has 140 dependencies, 67 of them outdated. Dependabot opens 30 PRs. The dev merges none of them because each one could break something and testing all 30 takes days.",
+                why_fails: "Dependabot and Renovate open PRs but don't rank by risk, or estimate 'this update has a 3% chance of breaking your codebase' based on your actual usage of changed APIs.",
+                idea: "DepRisk — analyzes your codebase's actual usage of each dependency, compares against the changelog of available updates, computes a risk score per update, and recommends a merge order starting with lowest risk.",
+                why_useful: "Turns dependency hygiene from an overwhelming chore into a 15-minute weekly task.",
+            },
+            {
+                id: 11,
+                name: "Slack-Code Context Loss",
+                category: "Context Switching",
+                complexity: "hackathon",
+                desc: "When developers get unblocked via Slack, the solution context (code snippets, explanations, decisions) lives in chat and disappears — never making it back to the codebase or docs.",
+                scenario: "Dev asks in Slack: 'why does useEffect fire twice?' Senior explains: 'React 18 strict mode, here's the workaround.' Next week, another dev hits same issue. Same question, same answer. 30 min lost.",
+                why_fails: "Slack has no mechanism to promote conversations to documentation. There's no friction-free 'this answer should live as a code comment or wiki page' workflow.",
+                idea: "SlackToDoc — a Slack bot that monitors channels, identifies Q&A patterns, lets devs 'bookmark' conversations, and auto-drafts documentation entries (GitHub wiki, Notion, Confluence) from the conversation thread.",
+                why_useful: "Captures institutional knowledge that currently evaporates. Reduces repeated questions and senior engineer interrupt load.",
+            },
+            {
+                id: 12,
+                name: "Local Dev Environment Drift",
+                category: "Developer Onboarding",
+                complexity: "hackathon",
+                desc: "Developer machines gradually diverge from each other and from CI due to manual configuration changes, causing 'works on my machine' bugs.",
+                scenario: "Dev A uses Node 18, Dev B uses Node 20. Dev B's tests pass, Dev A's fail. Neither realizes the cause. 3-hour debug session.",
+                why_fails: "Tools like nvm exist per-language but there's no holistic 'is your local env healthy and consistent with the team?' checker. devcontainers help but many teams don't use them.",
+                idea: "EnvHealth CLI — runs a checklist against your local environment (language versions, toolchain versions, env vars, running services) and compares them against a team-shared config file, with auto-fix suggestions.",
+                why_useful: "Eliminates an entire category of local dev frustration. Especially useful when onboarding or after OS upgrades.",
+            },
+            {
+                id: 13,
+                name: "Alert Fatigue Death Spiral",
+                category: "Monitoring",
+                complexity: "startup",
+                desc: "Monitoring systems emit so many alerts that developers stop reading them. Critical incidents are missed because they're buried in noise.",
+                scenario: "PagerDuty fires 40 alerts in 2 hours, mostly noise. On-call dev silences the channel. At 3 AM, a real P0 fires. Nobody sees it for 45 minutes.",
+                why_fails: "Alert tools allow creating alerts but provide no tooling to measure alert quality, track acknowledgment rates, or identify noisy alerts that should be tuned.",
+                idea: "AlertAudit — a layer over PagerDuty/OpsGenie that tracks per-alert acknowledgment, time-to-action, and false positive rate, then scores each alert's signal quality and recommends which ones to delete or tune.",
+                why_useful: "Fixes alert fatigue at the root cause. Gives on-call engineers their sanity back.",
+            },
+            {
+                id: 14,
+                name: "Test Data Poverty",
+                category: "Testing",
+                complexity: "startup",
+                desc: "Integration and E2E tests fail because test data is incomplete, outdated, or hard to set up — so devs skip writing tests that need realistic data.",
+                scenario: "Dev needs to test a checkout flow. Setting up realistic cart + user + inventory test data takes 2 hours of factory setup. She writes a unit test with mocks instead. The integration bug ships.",
+                why_fails: "Test data management tools are either DIY or tied to specific frameworks. There's no way to capture a prod-like data snapshot, anonymize it, and instantly load it into a test DB.",
+                idea: "DataSeeder — captures anonymized snapshots of production data patterns, generates synthetic data that matches real statistical distributions, and provides a one-command test environment bootstrap.",
+                why_useful: "Removes the biggest friction point in writing meaningful integration tests. Higher test coverage with less setup pain.",
+            },
+            {
+                id: 15,
+                name: "Incident Postmortem Decay",
+                category: "DevOps",
+                complexity: "hackathon",
+                desc: "Incident postmortems are written, action items are captured, and then nothing happens. The same incident recurs 6 months later.",
+                scenario: "Postmortem: 'Action item: add rate limiting to the payment API.' 6 months pass. New dev hits the same payment API overload incident. Opens the old postmortem. Action item was never done.",
+                why_fails: "Postmortem tools (Confluence, Notion docs) are static. Action items don't automatically become tracked tickets and aren't linked back to the codebase or monitoring.",
+                idea: "PostmortemTracker — parses postmortem docs for action items (via NLP), automatically creates tracked issues in Jira/Linear, links them to the relevant service/repo, and surfaces 'unresolved action items' in your deploy pipeline for that service.",
+                why_useful: "Closes the loop between incident learning and actual engineering work. Prevents recurrent incidents.",
+            },
+            {
+                id: 16,
+                name: "Code Review Context Gap",
+                category: "Git Workflow",
+                complexity: "hackathon",
+                desc: "Reviewers approve PRs without understanding the broader intent of the change, leading to rubber-stamp reviews and missed architectural issues.",
+                scenario: "PR has 400-line diff. Reviewer sees the code changes but doesn't know: the original bug report, previous attempts to fix it, or which other PRs it depends on. Reviews the syntax, misses the design flaw.",
+                why_fails: "GitHub PR view shows code diff and comments, but not the full context: related issues, previous PRs that touched the same files, test plan, or architectural decision record.",
+                idea: "PRContext — a GitHub App that enriches every PR with a generated context sidebar: related issues, previous changes to same files, test coverage delta, architectural risks, and a plain-English 'why this PR exists' summary.",
+                why_useful: "Turns rubber-stamp reviews into meaningful reviews. Catches architectural problems before merge.",
+            },
+            {
+                id: 17,
+                name: "Cloud Cost Invisibility",
+                category: "Cloud",
+                complexity: "startup",
+                desc: "Developers ship features that create unexpected cloud cost explosions with no feedback loop between code changes and infrastructure cost.",
+                scenario: "Dev adds a feature that queries DynamoDB 50x per page load instead of once. Goes to prod. AWS bill spikes $8k. CFO emails the CTO. No automated alert caught it.",
+                why_fails: "Cloud billing tools show you what cost money after the fact. There's no 'cost estimation per code change' tool that developers see during development.",
+                idea: "CostLens — a pre-deploy analysis tool that scans IaC files and application code for cloud resource patterns, estimates cost delta vs. current spend per deployment, and surfaces high-cost patterns in the PR review.",
+                why_useful: "Brings cost accountability to individual devs at the right time — before they deploy, not after the bill arrives.",
+            },
+            {
+                id: 18,
+                name: "Microservice Call Chain Blindness",
+                category: "Observability",
+                complexity: "startup",
+                desc: "In microservice architectures, developers can't easily see which services call which others, leading to cascading failures that are impossible to debug.",
+                scenario: "Service A calls Service B calls Service C. C is slow. A times out. Users get errors from A. Dev looks at A's logs, sees nothing wrong. Doesn't realize C is the culprit. 2 hour debug.",
+                why_fails: "Distributed tracing (Jaeger, Zipkin) requires explicit instrumentation. Most teams have partial instrumentation at best. Service maps become stale quickly.",
+                idea: "AutoMap — passively observes network traffic between services (eBPF-based) to auto-generate a live service dependency map with latency and error rate annotations, requiring zero code instrumentation.",
+                why_useful: "Provides the service topology map teams need during incidents, without months of instrumentation work.",
+            },
+            {
+                id: 19,
+                name: "Feature Flag Graveyard",
+                category: "Developer Productivity",
+                complexity: "hackathon",
+                desc: "Feature flags accumulate and are never cleaned up, creating dead code paths, increased cognitive load, and eventually production bugs from stale flag logic.",
+                scenario: "Codebase has 180 feature flags. 120 of them were for features shipped 2 years ago. The code has nested flag checks that no one understands. New dev afraid to touch anything.",
+                why_fails: "Feature flag tools (LaunchDarkly, etc.) don't automatically identify flags that have been 100% rolled out for a long time as cleanup candidates. No workflow for 'flag retirement.'",
+                idea: "FlagAudit — connects to your feature flag platform and codebase, identifies flags that have been permanently on/off for >30 days, generates cleanup PRs that remove the flag code and the dead branch, ready for review.",
+                why_useful: "Eliminates the slow accumulation of dead code. Keeps the codebase comprehensible. Saves hours of future confusion.",
+            },
+            {
+                id: 20,
+                name: "Documentation-Code Divergence",
+                category: "Documentation",
+                complexity: "hackathon",
+                desc: "API documentation diverges from the actual implementation, causing developers to write code against docs that describe behavior the API no longer has.",
+                scenario: "Docs say endpoint returns `{user: {id, email}}`. Actual response is `{data: {user_id, email_address}}`. Dev spends 2 hours debugging why their code doesn't work, assumes they're doing something wrong.",
+                why_fails: "API docs (Swagger, Postman, Notion pages) are manually maintained. There's no CI check that runs against actual API responses to verify docs are accurate.",
+                idea: "DocDrift — runs your API documentation as executable test cases against your actual live API, flags response shape mismatches, and generates a 'documentation accuracy score' as a CI gate.",
+                why_useful: "Keeps API docs trustworthy. Every developer who reads them can rely on what they say.",
+            },
+            {
+                id: 21,
+                name: "Terminal History Amnesia",
+                category: "IDE / Tooling",
+                complexity: "hackathon",
+                desc: "Developers lose critical commands — debugging one-liners, migration commands, curl requests — that they ran weeks ago and can never reconstruct.",
+                scenario: "6 months ago, dev wrote a perfect jq command to extract nested JSON from a log file. Today same task. Can't find it. Shell history only goes back 1000 lines. Rewrites from scratch. 25 minutes lost.",
+                why_fails: "Shell history is flat, per-machine, and easily overwritten. There's no searchable, contextual, project-aware command history that follows you across machines.",
+                idea: "CommandVault — a shell plugin that captures commands with full context (directory, time, exit code, project), syncs across machines, makes them searchable by semantic description ('jq extract nested log'), and suggests them contextually.",
+                why_useful: "Every senior dev has lost a critical command. This tool becomes an extension of muscle memory and expertise.",
+            },
+            {
+                id: 22,
+                name: "Merge Conflict Dread",
+                category: "Git Workflow",
+                complexity: "hackathon",
+                desc: "Merge conflicts in complex files (lockfiles, generated code, migrations) require expert knowledge to resolve correctly, causing anxiety and frequent mistakes.",
+                scenario: "Dev resolves a yarn.lock conflict by picking one side. Unknowingly removes 3 transitive dependencies that were added by a colleague. App starts crashing in mysterious ways.",
+                why_fails: "Git's merge conflict UI shows you BOTH versions but gives no guidance on which to choose, especially for generated files. Semantic merge is largely unsolved.",
+                idea: "ConflictCoach — a git extension that recognizes file types during conflict resolution and provides type-specific merge strategies: 'this is a lockfile — regenerate it instead of resolving manually,' 'this is a DB migration — here's the risk of each option.'",
+                why_useful: "Removes the most anxiety-inducing part of collaborative development. Makes conflict resolution learnable.",
+            },
+            {
+                id: 23,
+                name: "Incident War Room Chaos",
+                category: "DevOps",
+                complexity: "hackathon",
+                desc: "During production incidents, teams lose 20–40% of the incident time on coordination overhead: who's doing what, what's been tried, what's the current status.",
+                scenario: "P0 incident. 6 people in a Zoom call. Two people restart the same service independently. One person rolls back a deploy while another is rolling forward. Nobody knows what changed. Chaos.",
+                why_fails: "Incident management tools track timelines after the fact. There's no real-time 'incident action ledger' that all responders see and write to simultaneously.",
+                idea: "WarRoom — a real-time incident coordination tool with a live action log (what was tried, by whom, at what time), automatic timeline generation, a shared 'current hypothesis' field, and a post-incident report auto-drafted from the log.",
+                why_useful: "Reduces incident recovery time by eliminating coordination overhead. Also produces better postmortems automatically.",
+            },
+            {
+                id: 24,
+                name: "Localhost Tunnel Pain",
+                category: "Developer Productivity",
+                complexity: "hackathon",
+                desc: "Sharing local dev work for review, webhook testing, or demos requires running ngrok or similar tools with unstable URLs that break constantly.",
+                scenario: "Dev sets up an ngrok tunnel to test a Stripe webhook. URL changes every restart. Stripe dashboard needs manual URL update. URL expires. Dev restarts ngrok. Spends 15 minutes reconfiguring.",
+                why_fails: "ngrok free tier gives random URLs. Alternatives are all paid or complex. There's no integrated 'stable preview URL for this project' concept in common dev toolchains.",
+                idea: "DevTunnel — project-aware tunneling that creates a stable, named URL per project (e.g. `my-project.devtunnel.dev`) that persists across restarts, integrates with common webhook services (Stripe, GitHub), and shows a request inspector.",
+                why_useful: "A genuine daily annoyance that affects every developer doing integration work. Small fix, large daily time savings.",
+            },
+            {
+                id: 25,
+                name: "Codebase Knowledge Silos",
+                category: "Developer Onboarding",
+                complexity: "startup",
+                desc: "Critical knowledge about why certain code was written (architectural decisions, historical context, 'gotchas') exists only in the heads of specific developers.",
+                scenario: "A 'bus factor 1' senior leaves the company. There's a complex auth module only they understand. New devs spend weeks trying to understand it. They refactor it. It breaks edge cases nobody knew existed.",
+                why_fails: "Code comments document WHAT. Git blame shows WHO. Nobody documents WHY. Architecture Decision Records (ADRs) exist as a practice but adoption is low because they're friction-heavy.",
+                idea: "WhyCode — IDE plugin + git hook that prompts for a brief 'decision note' when significant code is committed, stores it alongside the code, surfaces it in the IDE when hovering over that code, and builds a searchable decision log.",
+                why_useful: "Captures institutional knowledge at the moment of highest context. Reduces bus factor. Accelerates onboarding.",
+            },
+            {
+                id: 26,
+                name: "Performance Regression Blindness",
+                category: "Testing",
+                complexity: "startup",
+                desc: "Performance regressions ship silently because no one runs performance benchmarks in CI, so developers discover them only after users complain.",
+                scenario: "Dev refactors a database query. New code is functionally correct. Performance: 10x slower under load. Ships to prod. P95 latency goes from 200ms to 2000ms. Only caught when users file tickets.",
+                why_fails: "Performance testing requires dedicated infrastructure and expertise to set up. Most teams have unit tests and maybe E2E tests but no automated performance benchmarks in CI.",
+                idea: "PerfGate — a lightweight CI integration that runs micro-benchmarks on hot code paths with each PR, compares against baseline, and fails the PR if performance degrades beyond a configurable threshold.",
+                why_useful: "Catches performance regressions before they reach users. Works at the PR level without requiring load testing infrastructure.",
+            },
+            {
+                id: 27,
+                name: "Sprint Interrupt Overload",
+                category: "Developer Productivity",
+                complexity: "hackathon",
+                desc: "Developers are pulled away from deep work by Slack pings, standup prep, Jira updates, and 'quick questions' — destroying flow state and extending delivery time.",
+                scenario: "Dev estimates a task will take 4 hours. Gets 11 Slack messages, 3 'quick' meetings, and 4 interruptions across the day. Task takes 2 days. Nobody understands why.",
+                why_fails: "No tool connects 'time in deep work' to 'time to delivery.' Calendar apps show meetings, but not the fragmentation effect of async interruptions between meetings.",
+                idea: "FlowMetrics — passively observes IDE activity, Git commits, and calendar events to calculate 'deep work time' vs. 'interrupt time' per day/week, with a personal dashboard and optional team aggregate view.",
+                why_useful: "Makes the invisible cost of interruptions quantifiable. Empowers developers to advocate for uninterrupted focus time with data.",
+            },
+            {
+                id: 28,
+                name: "Legacy Code Fear Paralysis",
+                category: "Developer Productivity",
+                complexity: "startup",
+                desc: "Developers avoid touching old, complex code ('haunted forests') because they can't understand what it does or what will break, even though it needs updates.",
+                scenario: "A 2015-era 800-line function sits in the codebase. It has no tests. Nobody understands it. Every developer who touches it breaks something else. Eventually everyone routes around it, creating tech debt.",
+                why_fails: "Code complexity tools exist (SonarQube, CodeClimate) but they don't tell you WHAT the code does or simulate the blast radius of changes. They quantify the problem without helping you solve it.",
+                idea: "CodeArcheology — analyzes a selected code section using static analysis + LLM understanding, generates a human-readable 'what this code does' explanation, identifies its dependencies and dependents, and creates a test harness to safely refactor it.",
+                why_useful: "Makes legacy code approachable. Reduces the technical debt avoidance cycle.",
+            },
+            {
+                id: 29,
+                name: "Staging Environment Fidelity",
+                category: "DevOps",
+                complexity: "startup",
+                desc: "Staging environments are poor approximations of production — different scale, different data, different configs — so they fail to catch production bugs.",
+                scenario: "Works in staging (1 instance, 100 test records). Fails in prod (50 instances, 10M records). Race condition only appears under concurrent load. Postmortem says 'staging should better reflect prod.'",
+                why_fails: "Maintaining a prod-fidelity staging environment is expensive and complex. Most teams accept the tradeoff but suffer for it. There's no automated 'staging divergence score' tool.",
+                idea: "StagingFidelityScore — continuously compares staging configuration, data volume, and network topology to production, computes a fidelity score per dimension, and alerts when the score drops below a threshold.",
+                why_useful: "Keeps staging honest. Gives teams visibility into exactly how much to trust their staging validation.",
+            },
+            {
+                id: 30,
+                name: "API Rate Limit Surprise",
+                category: "Developer Productivity",
+                complexity: "hackathon",
+                desc: "Developers hit third-party API rate limits during development or production without warning, causing confusing errors and unplanned engineering work.",
+                scenario: "Dev builds a feature using GitHub API. Locally it works. In production, with real traffic, the app hits GitHub's 5000 req/hour limit. Suddenly APIs return 429. Dev spends a day implementing caching they didn't plan for.",
+                why_fails: "API clients return 429 errors but there's no pre-production 'will you hit rate limits?' estimator. Rate limits are documented in pages deep in docs that developers don't read until they hit them.",
+                idea: "RateLimitRadar — analyzes your code for third-party API calls, looks up their rate limits, estimates your expected traffic pattern, and warns at development time: 'At projected scale, you'll hit GitHub's rate limit in ~4 hours.'",
+                why_useful: "Turns a common late-stage surprise into a design-time consideration.",
+            },
+            {
+                id: 31,
+                name: "Error Message Archaeology",
+                category: "Debugging",
+                complexity: "hackathon",
+                desc: "Error messages in modern software stacks are often cryptic, copy-pasted from upstream libraries, and provide no actionable guidance specific to the developer's context.",
+                scenario: "'Cannot read properties of undefined (reading map)' — 15 words that could mean 50 different things. Dev spends 45 min tracing through component tree. The actual cause was 3 levels up.",
+                why_fails: "Error messages are designed for the library author's context, not the user's context. No runtime tool correlates an error with the user's specific stack + versions + data patterns.",
+                idea: "ErrorDecoder — a CLI tool and VS Code extension that takes a pasted error message + your stack context (versions, framework, recent code changes), and generates a prioritized list of probable root causes specific to your setup, with resolution steps.",
+                why_useful: "Turns debugging from archaeology into diagnosis. Especially valuable for junior developers learning a new stack.",
+            },
+            {
+                id: 32,
+                name: "IaC Drift Detection Gap",
+                category: "Cloud / DevOps",
+                complexity: "startup",
+                desc: "Infrastructure-as-code (Terraform, Pulumi) diverges from actual cloud state due to manual console changes, partial apply failures, or external modifications.",
+                scenario: "Ops engineer manually creates an S3 bucket in AWS console to solve an incident. Forgets to add it to Terraform. 6 months later, Terraform plan wants to delete it. Engineer runs apply. Data lost.",
+                why_fails: "Terraform has drift detection but it's a manual step, not a continuous background process. There's no 'someone changed something in AWS console that's not in IaC' alerting.",
+                idea: "TerraWatch — continuously polls cloud state and compares to IaC definitions, alerts within minutes of any console/API change not reflected in IaC, and auto-generates the Terraform block needed to incorporate the change.",
+                why_useful: "Prevents the silent drift that causes catastrophic plan/apply failures. Keeps IaC as the true source of truth.",
+            },
+            {
+                id: 33,
+                name: "Reviewer Knowledge Mismatch",
+                category: "Git Workflow",
+                complexity: "hackathon",
+                desc: "PRs get assigned to reviewers who lack context on the changed code domain, leading to slow reviews, surface-level feedback, and missed bugs.",
+                scenario: "Auth module PR assigned to frontend dev (round-robin assignment). They check syntax and style but miss a JWT expiry logic bug because they don't know the auth domain. Bug ships.",
+                why_fails: "GitHub's CODEOWNERS is the only assignment tool, and it's static/manual. No tool dynamically analyzes who has been most active in the changed code area recently.",
+                idea: "ExpertMatch — a GitHub App that analyzes git history for each changed file to identify developers with the deepest recent expertise, scores them, and suggests the top 2 reviewers with an explanation of why they're a good match.",
+                why_useful: "Higher quality reviews, fewer security bugs in specialized domains, faster approvals from someone who understands the code.",
+            },
+            {
+                id: 34,
+                name: "Docker Image Bloat",
+                category: "Build Systems",
+                complexity: "hackathon",
+                desc: "Docker images grow bloated over time as Dockerfiles accumulate layers, reducing build speed, increasing registry costs, and slowing deploy times.",
+                scenario: "Image starts at 200MB. After a year of feature additions, it's 2.1GB. CI deploys take 12 minutes to push and pull the image. No one knows what's in those extra 1.9GB.",
+                why_fails: "Docker has `docker history` but it doesn't explain why layers are large or recommend consolidations. No tool automatically suggests Dockerfile optimizations based on the actual build output.",
+                idea: "DockerDiet — analyzes a Dockerfile and the resulting image layer by layer, identifies the top contributors to image size, suggests specific Dockerfile changes to reduce size (multi-stage builds, layer consolidation, cache busting), and shows estimated size savings.",
+                why_useful: "Faster CI, lower registry costs, faster deploys. All from fixing a Dockerfile.",
+            },
+            {
+                id: 35,
+                name: "OpenAPI Contract Violations",
+                category: "Microservices",
+                complexity: "hackathon",
+                desc: "API producers and consumers break each other silently when the API schema changes without consumers being notified, causing runtime failures.",
+                scenario: "Team A changes a response field from string to object. Team B's consumer code breaks. Neither team knew. Consumer contract tests weren't run. 4-hour incident during deploy.",
+                why_fails: "Consumer-driven contract testing (Pact) exists but is complex to set up and maintain. Most teams don't do it. Schema registries exist but are rarely enforced in CI.",
+                idea: "ContractGuard — a lightweight CI tool where API producers register their OpenAPI spec and consumers register which fields they use. Every API change is checked against all registered consumers, and breaking changes are blocked or flagged before deploy.",
+                why_useful: "Prevents the most common microservices integration failure mode. Zero consumer code changes required.",
+            }
+        ];
+
+        const hackathonTop10 = [
+            { rank: 1, name: "CI Blame Map", ref: 1, why: "Every developer hits this weekly. Huge time savings, clear demo-able output. Can be built as a GitHub Action.", idea: "Correlate test failures to diff hunks using git blame + historical CI data" },
+            { rank: 2, name: "FlakeScan Dashboard", ref: 2, why: "Universally hated problem with zero good free solutions. CI history data is easy to access via APIs.", idea: "GitHub Actions API → compute flakiness score per test → dashboard + issue bot" },
+            { rank: 3, name: "EnvDiff Tool", ref: 4, why: "Config drift bugs are a top cause of prod incidents. CLI tool that devs run pre-deploy.", idea: "Connect to SSM/Vault/.env files, diff across environments, risk-score each divergence" },
+            { rank: 4, name: "FlagAudit", ref: 19, why: "Every mature codebase has this problem. Clear 'why doesn't this exist' energy. Auto-PR generation is a killer demo.", idea: "Parse LaunchDarkly API + AST scan codebase → identify stale flags → generate cleanup PRs" },
+            { rank: 5, name: "LogLens CLI", ref: 3, why: "Every developer has done log archaeology. Semantic clustering of log lines is technically feasible in 72 hours.", idea: "Cluster log lines by embedding similarity, rank by novelty vs. baseline, CLI interface" },
+            { rank: 6, name: "PRVelocity Dashboard", ref: 6, why: "Visible team-level data that PMs and EMs will love. GitHub API is easy to use. Good demo story.", idea: "GitHub API → compute PR cycle time per developer → dashboard with weekly email digest" },
+            { rank: 7, name: "PostmortemTracker", ref: 15, why: "NLP action item extraction + Linear/Jira issue creation. Each part is doable. High business value.", idea: "Parse postmortem doc → NLP extract action items → auto-create tracked issues → deploy gate" },
+            { rank: 8, name: "DocDrift", ref: 20, why: "Runnable OpenAPI tests against live API. Clear pass/fail output. Immediately useful to any team.", idea: "Parse OpenAPI spec → generate contract tests → run against live API → CI badge" },
+            { rank: 9, name: "ExpertMatch GitHub App", ref: 33, why: "Git history analysis is accessible. Clear value prop. Can demo with real open source repos.", idea: "git log analysis per file → expertise score → GitHub PR reviewer suggestion API" },
+            { rank: 10, name: "WarRoom Incident Tool", ref: 23, why: "Incident management is a pain universally felt by on-call devs. Real-time action log is valuable and demo-able.", idea: "Real-time shared action log + timeline auto-generation + postmortem draft export" },
+        ];
+
+        const underrated = [
+            { name: "Build Output Verbosity Mismatch", desc: "Build tools are either too verbose (wall of text) or too quiet (silent failure). Developers spend time parsing output just to find the signal. Nobody is building 'smart build output' that adapts detail level to context.", impact: "Daily friction" },
+            { name: "Git Stash Graveyard", desc: "Developers stash work and forget about it. Stashes have no names, no context, no expiry. The git stash list has 12 entries from 18 months ago. Occasionally important work is lost here forever.", impact: "Hidden loss" },
+            { name: "CI Notification Overload", desc: "CI/CD systems send notifications for every build — including the 40 builds triggered by a rebase. Developers mute these notifications entirely, then miss real failures. There's no 'only notify me on meaningful state changes' setting.", impact: "Alert fatigue" },
+            { name: "Jira-GitHub Sync Rot", desc: "Jira tickets and GitHub PRs are manually linked via commit messages that are inconsistently formatted. Within 3 months, the ticket tracker and code repo are in entirely different universes. Sprint planning becomes archaeology.", impact: "Management overhead" },
+            { name: "npm Scripts Proliferation", desc: "package.json scripts section grows to 40+ entries nobody understands. `npm run dev:local:debug:v2` might be needed, or might be obsolete. There's no tool to audit which npm scripts are actually used vs. dead.", impact: "Cognitive load" },
+            { name: "Runbook Staleness", desc: "Operational runbooks are written during incidents and never updated. When the next incident occurs, the runbook has wrong commands, wrong URLs, and wrong assumptions. Nobody flags them as outdated.", impact: "Incident risk" },
+            { name: "Multi-Repo Refactor Hell", desc: "When a shared interface or type needs changing across 15 repos, there's no coordinated tooling for multi-repo PRs. Developers manually open 15 PRs in the right order, manage dependencies by hand, and frequently miss one.", impact: "Weeks of work" },
+            { name: "Developer Machine Deprecation Blindness", desc: "Developer laptops slowly degrade — full disks, background processes accumulating, kernel extensions conflicting — causing build slowdowns and random failures that are attributed to code. Nobody monitors dev machine health.", impact: "Hidden slowness" },
+        ];
+
+        const wildIdeas = [
+            { name: "Developer Cognitive Load Monitor", desc: "A passive IDE plugin that infers cognitive load from coding patterns (backspace frequency, pause duration, tab switching rate) and suggests a break or simpler task when overload is detected. The developer equivalent of a continuous glucose monitor.", insight: "\"What if your IDE knew when you were struggling before you did?\"" },
+            { name: "Time-Traveling Debug Recorder", desc: "Record every function call, variable state, and network request in a local dev session. When something breaks, rewind to any point in time and inspect state — like a DVR for your code execution. Beyond what rr and Replay.io do today: works across microservices and database states.", insight: "\"Debugging by log-reading is like investigating a crime scene by reading a novel.\"" },
+            { name: "Codebase Immune System", desc: "An adaptive CI layer that learns which tests are actually predictive of production failures vs. which are pure noise. Over time, it builds a 'minimal test suite' that catches real bugs and skips the rest — making CI 10x faster without reducing real safety.", insight: "\"Most CI suites are security theater. This builds actual protection.\"" },
+            { name: "Developer Decision Journal", desc: "A git-integrated tool that prompts a 10-second structured micro-decision-log on every significant commit ('what was the alternative you rejected?'), builds a queryable decision history for the entire codebase, and surfaces it when future developers edit the same code.", insight: "\"Code tells you what. This tells you why, forever.\"" },
+            { name: "Pull Request Risk Oracle", desc: "Uses the full git history, code topology, test coverage data, and deployment outcomes to compute a 'blast radius score' for each PR — how many things could break, how many users are affected, and historical false-positive rate. Not AI slop: pure data-driven risk scoring.", insight: "\"Merge confidence, quantified.\"" },
+            { name: "Async Collaboration Graph", desc: "Visualizes the true collaboration network of a codebase — who reviews whose code, who asks whom for help, which components are silo'd — and surfaces coordination failures before they become knowledge cliffs when someone leaves.", insight: "\"The org chart shows reporting. This shows reality.\"" },
+        ];
+
+        // RENDER
+        function renderProblems(filter = 'all', search = '') {
+            const grid = document.getElementById('problems-grid');
+            let filtered = problems;
+            if (filter !== 'all') filtered = filtered.filter(p => p.complexity === filter);
+            if (search) {
+                const q = search.toLowerCase();
+                filtered = filtered.filter(p =>
+                    p.name.toLowerCase().includes(q) ||
+                    p.desc.toLowerCase().includes(q) ||
+                    p.category.toLowerCase().includes(q) ||
+                    p.idea.toLowerCase().includes(q)
+                );
+            }
+            grid.innerHTML = filtered.map(p => `
+    <div class="problem-card ${p.complexity}" onclick="toggleCard(${p.id})">
+      <div class="card-header">
+        <span class="card-num">#${String(p.id).padStart(2, '0')}</span>
+        <span class="card-title">${p.name}</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span class="category-tag">${p.category}</span>
+          <span class="badge badge-${p.complexity}">${p.complexity === 'hackathon' ? '72hr' : 'Startup'}</span>
+        </div>
+      </div>
+      <div class="card-desc">${p.desc}</div>
+      <div class="card-body" id="card-${p.id}">
+        <div class="detail-row">
+          <span class="detail-label">Scenario</span>
+          <span class="detail-val">${p.scenario}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Why tools fail</span>
+          <span class="detail-val">${p.why_fails}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Tool Idea</span>
+          <span class="detail-val idea">${p.idea}</span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Why useful</span>
+          <span class="detail-val why">${p.why_useful}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+        }
+
+        function renderHackathon() {
+            const grid = document.getElementById('hackathon-grid');
+            grid.innerHTML = hackathonTop10.map(h => `
+    <div class="highlight-card">
+      <div class="hcard-num">${String(h.rank).padStart(2, '0')}</div>
+      <span class="hcard-tag">Problem #${h.ref}</span>
+      <div class="hcard-title">${h.name}</div>
+      <div class="hcard-why">${h.why}</div>
+      <div class="hcard-idea">${h.idea}</div>
+    </div>
+  `).join('');
+        }
+
+        function renderUnderrated() {
+            const list = document.getElementById('underrated-list');
+            list.innerHTML = underrated.map(u => `
+    <div class="underrated-card">
+      <div class="ucard-content">
+        <div class="ucard-title">${u.name}</div>
+        <div class="ucard-desc">${u.desc}</div>
+      </div>
+      <div class="ucard-impact">${u.impact}</div>
+    </div>
+  `).join('');
+        }
+
+        function renderWild() {
+            const list = document.getElementById('wild-list');
+            list.innerHTML = wildIdeas.map(w => `
+    <div class="wild-card">
+      <div class="wild-title">${w.name}</div>
+      <div class="wild-desc">${w.desc}</div>
+      <div class="wild-insight">${w.insight}</div>
+    </div>
+  `).join('');
+        }
+
+        let currentFilter = 'all';
+        let currentSearch = '';
+
+        function toggleCard(id) {
+            const body = document.getElementById(`card-${id}`);
+            body.classList.toggle('open');
+        }
+
+        function filterCards(filter, btn) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderProblems(filter, currentSearch);
+        }
+
+        function searchCards(val) {
+            currentSearch = val;
+            renderProblems(currentFilter, val);
+        }
+
+        function showSection(name) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            const secMap = { all: 'sec-all', hackathon: 'sec-hackathon', underrated: 'sec-underrated', wild: 'sec-wild' };
+            document.getElementById(secMap[name]).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        renderProblems();
+        renderHackathon();
+        renderUnderrated();
+        renderWild();
+    </script>
+</body>
+
+</html>
